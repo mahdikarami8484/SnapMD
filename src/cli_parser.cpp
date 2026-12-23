@@ -150,7 +150,7 @@ ParsedCommand CLIParser::parse(int argc, char* argv[]) {
 
 void CLIParser::printUsage() {
     Logger::raw("SnapMD - Facilitating the Management of Molecular Dynamics Simulation Runs\n", true);
-    Logger::raw(
+Logger::raw(
         "\nUsage: snapmd <command> [options]\n"
         "\nCommands:\n"
         "  init [--dir <path>]  Initialize .snapmd/runs and create snapmd.yml (once)\n"
@@ -174,6 +174,7 @@ void CLIParser::printUsage() {
         "  --dir <path>                 Workspace root directory (default: current directory)\n"
         "  --to <filename>              Target file name for restore\n"
         "  --run <run_id>               Select a run for plot\n"
+        "  --scripts <dir>              Custom directory of Python plot scripts\n"
         "\nExamples:\n"
         "  snapmd init\n"
         "  snapmd create lj-project --dir \"/path/to/projects\"\n"
@@ -181,6 +182,7 @@ void CLIParser::printUsage() {
         "  snapmd run -in in.argon --gpu 1 --np 4 --neigh yes\n"
         "  snapmd rerun run_002\n"
         "  snapmd plot run_002\n"
+        "  snapmd plot run_002 --scripts ./scripts\n"
         "  snapmd list\n"
         "  snapmd restore run_001\n"
         "  snapmd checkout run_001 --to in.recovered\n"
