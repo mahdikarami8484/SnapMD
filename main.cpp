@@ -1,22 +1,38 @@
-/* 
+#include "cli_parser.h"
+#include "commands.h"
+#include "logger.h"
+#include "router.h"
+#include <exception>
+#include <string>
 
-SNAP MD
+int main(int argc, char** argv) {
+    ParsedCommand cmd;
+    try {
+        cmd = CLIParser::parse(argc, argv);
+    } catch (const std::exception& e) {
+        Logger::error(std::string("Error: ") + e.what());
+        return 1;
+    }
 
-Facilitating the Management of Molecular Dynamics Simulation Runs
+    if (cmd.verbose) {
+        Logger::setLevel(LogLevel::DEBUG);
+    }
 
-*/
-#include "hardware_config.h"
-#include "workspace_manager.h"
-#include "executor.h"
+    Router router;
+    router.registerCommand("init", Commands::init);
+    router.registerCommand("run", Commands::run);
+    router.registerCommand("rerun", Commands::rerun);
+    router.registerCommand("list", Commands::list);
+    router.registerCommand("restore", Commands::restore);
 
+    router.registerAlias("create", "init");
+    router.registerAlias("ls", "list");
+    router.registerAlias("checkout", "restore");
 
-int main() {
-    HardwareConfig hc = HardwareConfig("~/lammps_src/build/lmp", ComputeBackend::GPU, 4, 1);
-    std::cout << hc.buildExecutionCommand("./meow") << std::endl;
-    WorkspaceManager wm = WorkspaceManager("/mnt/d/My Books/Articles/Argon MD");
-    wm.initialize();
-    RunInfo runInfo = wm.createRunSnapshot("in.argon_poiseuille", {});
-    Executor ex;
-    ex.executeRun(hc, runInfo);
-    return 0; 
+    try {
+        return router.dispatch(cmd);
+    } catch (const std::exception& e) {
+        Logger::error(std::string("Error: ") + e.what());
+        return 1;
+    }
 }
