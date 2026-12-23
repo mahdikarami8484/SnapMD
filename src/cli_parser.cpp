@@ -21,7 +21,8 @@ bool isValueOption(const std::string& token) {
            token == "-gpu" || token == "--gpu" ||
            token == "--backend" ||
            token == "--to" ||
-           token == "--run";
+           token == "--run" ||
+           token == "--scripts";
 }
 
 bool isBoolOption(const std::string& token) {
@@ -40,6 +41,7 @@ std::string canonicalFlag(const std::string& token) {
     if (token == "--run") return "run";
     if (token == "-cpu" || token == "--cpu") return "cpu";
     if (token == "--force") return "force";
+    if(token == "--scripts") return "scripts";
     return std::string();
 }
 

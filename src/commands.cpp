@@ -2,6 +2,7 @@
 
 #include <charconv>
 #include <cctype>
+#include <algorithm>
 #include <fstream>
 #include <stdexcept>
 
@@ -177,7 +178,8 @@ int Commands::plot(const ParsedCommand& cmd, const SnapMDConfig&) {
     std::string runId;
     const auto runFlag = cmd.flags.find("run");
     if (cmd.args.size() > 1 || (runFlag != cmd.flags.end() && !cmd.args.empty())) {
-        throw std::runtime_error("Usage: snapmd plot [run_id] [--run <run_id>] [--dir <path>]");
+        throw std::runtime_error(
+            "Usage: snapmd plot [run_id] [--run <run_id>] [--scripts <dir>] [--dir <path>]");
     }
     if (!cmd.args.empty()) {
         runId = cmd.args.front();
@@ -217,33 +219,65 @@ int Commands::plot(const ParsedCommand& cmd, const SnapMDConfig&) {
     }
 
     const fs::path runDir = root / ".snapmd" / "runs" / runId;
-    fs::path inputScript;
-    for (const auto& entry : fs::directory_iterator(runDir, ec)) {
+    std::vector<fs::path> scripts;
+    fs::path workingDir = runDir;
+
+    const auto scriptsFlag = cmd.flags.find("scripts");
+    if (scriptsFlag != cmd.flags.end()) {
+        fs::path customScriptsDir(scriptsFlag->second);
+        if (customScriptsDir.is_relative()) {
+            // اول نسبت به root چک کن، اگر نبود نسبت به cwd فعلی
+            const fs::path fromRoot = root / customScriptsDir;
+            customScriptsDir = fs::exists(fromRoot, ec) ? fromRoot : fs::absolute(customScriptsDir, ec);
+        }
+        if (!fs::is_directory(customScriptsDir, ec) || ec) {
+            throw std::runtime_error("Scripts directory not found: " + customScriptsDir.string());
+        }
+
+        for (const auto& entry : fs::directory_iterator(customScriptsDir, ec)) {
+            if (ec) {
+                throw std::runtime_error("Failed reading scripts directory '" +
+                                         customScriptsDir.string() + "': " + ec.message());
+            }
+            if (entry.is_regular_file() && entry.path().extension() == ".py") {
+                scripts.push_back(entry.path());
+            }
+        }
+        if (scripts.empty()) {
+            Logger::warn("No Python scripts (*.py) found in: " + customScriptsDir.string());
+            return 0;
+        }
+        std::sort(scripts.begin(), scripts.end());
+    } else {
+        fs::path inputScript;
+        for (const auto& entry : fs::directory_iterator(runDir, ec)) {
+            if (ec) {
+                throw std::runtime_error("Failed reading run directory '" + runDir.string() +
+                                         "': " + ec.message());
+            }
+            const std::string filename = entry.path().filename().string();
+            if (entry.is_regular_file() && filename.rfind("in.", 0) == 0) {
+                inputScript = entry.path();
+                break;
+            }
+        }
         if (ec) {
             throw std::runtime_error("Failed reading run directory '" + runDir.string() +
                                      "': " + ec.message());
         }
-        const std::string filename = entry.path().filename().string();
-        if (entry.is_regular_file() && filename.rfind("in.", 0) == 0) {
-            inputScript = entry.path();
-            break;
+        if (inputScript.empty()) {
+            throw std::runtime_error("No input script found for run: " + runId);
         }
-    }
-    if (ec) {
-        throw std::runtime_error("Failed reading run directory '" + runDir.string() +
-                                 "': " + ec.message());
-    }
-    if (inputScript.empty()) {
-        throw std::runtime_error("No input script found for run: " + runId);
+
+        const std::vector<LammpsOutputSpec> outputs = OutputScanner::scan(inputScript);
+        if (outputs.empty()) {
+            Logger::warn("No supported output files found in run " + runId);
+            return 0;
+        }
+
+        scripts = PlotGenerator::generateScripts(runDir, outputs);
     }
 
-    const std::vector<LammpsOutputSpec> outputs = OutputScanner::scan(inputScript);
-    if (outputs.empty()) {
-        Logger::warn("No supported output files found in run " + runId);
-        return 0;
-    }
-
-    const std::vector<fs::path> scripts = PlotGenerator::generateScripts(runDir, outputs);
     const std::string pythonBin =
 #ifdef _WIN32
         "python";
@@ -254,8 +288,11 @@ int Commands::plot(const ParsedCommand& cmd, const SnapMDConfig&) {
     Executor executor;
     for (const auto& script : scripts) {
         Logger::info("Running plot script: " + script.filename().string());
-        const std::string command = pythonBin + " plots/" + script.filename().string();
-        const int rc = executor.runInDirectory(command, runDir);
+        const fs::path absScript = fs::weakly_canonical(script, ec);
+        const std::string scriptArg = ec ? script.string() : absScript.string();
+        const std::string command =
+            pythonBin + " \"" + scriptArg + "\" \"" + runDir.string() + "\"";
+        const int rc = executor.runInDirectory(command, workingDir);
         if (rc != 0) {
             Logger::error("Plot failed (" + script.filename().string() +
                           ") with exit code: " + std::to_string(rc));
