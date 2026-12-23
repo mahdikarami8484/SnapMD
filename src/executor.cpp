@@ -1,4 +1,5 @@
 #include "executor.h"
+#include "logger.h"
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -28,10 +29,10 @@ RunResult Executor::executeRun(const HardwareConfig &hwConfig, const RunInfo &ru
     fs::path logFilePath = runInfo.runDirectory / "log.snapmd";
     std::ofstream logFile(logFilePath);
 
-    std::cout << "[SnapMD] Starting " << runInfo.runId << "...\n";
-    std::cout << "[SnapMD] Directory: " << runInfo.runDirectory.string() << "\n";
-    std::cout << "[SnapMD] Command:   " << baseCmd << "\n";
-    std::cout << "--------------------------------------------------\n";
+    Logger::info("Starting " + runInfo.runId + "...");
+    Logger::info("Directory: " + runInfo.runDirectory.string());
+    Logger::info("Command: " + baseCmd);
+    Logger::info("--------------------------------------------------");
 
     auto startTime = std::chrono::steady_clock::now();
 
@@ -45,13 +46,13 @@ RunResult Executor::executeRun(const HardwareConfig &hwConfig, const RunInfo &ru
         fs::current_path(originalPath);
         result.success = false;
         result.exitCode = -1;
-        std::cerr << "[SnapMD] Error: Failed to start process.\n";
+        Logger::error("Failed to start process.");
         return result;
     }
     
     std::array<char, 256> buffer{};
     while (fgets(buffer.data(), static_cast<int>(buffer.size()), pipe) != nullptr) {
-        std::cout << buffer.data() << std::flush;
+        Logger::info(buffer.data());
         if (logFile.is_open()) {
             logFile << buffer.data();
         }
@@ -86,10 +87,12 @@ RunResult Executor::executeRun(const HardwareConfig &hwConfig, const RunInfo &ru
 
     writeMetadata(runInfo, result);
 
-    std::cout << "--------------------------------------------------\n";
-    std::cout << "[SnapMD] Finished " << runInfo.runId
-              << " | Status: " << (result.success ? "SUCCESS" : "FAILED")
-              << " | Time: " << result.executionTime << "s\n";
+    Logger::info("--------------------------------------------------");
+    if (result.success) {
+        Logger::success("Finished " + runInfo.runId + " | Status: SUCCESS | Time: " + std::to_string(result.executionTime) + "s");
+    } else {
+        Logger::error("Finished " + runInfo.runId + " | Status: FAILED | Time: " + std::to_string(result.executionTime) + "s");
+    }
 
     return result;
 }
@@ -98,6 +101,7 @@ RunResult Executor::executeRun(const HardwareConfig &hwConfig, const RunInfo &ru
 void Executor::writeMetadata(const RunInfo& runInfo,
                              const RunResult& result) const {
     fs::path metaPath = runInfo.runDirectory / "meta.txt";
+    Logger::debug("Writing metadata file: " + metaPath.string());
     std::ofstream metaFile(metaPath);
     if (!metaFile.is_open()) {
         return;

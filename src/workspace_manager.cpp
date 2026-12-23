@@ -23,19 +23,21 @@ void WorkspaceManager::initialize() {
 }
 
 bool WorkspaceManager::isInitialized() const {
+    Logger::debug("Checking workspace initialization");
     return fs::exists(_snapDir) && fs::exists(_runsDir);
 }
 
 std::string WorkspaceManager::formatRunId(int id) const {
     std::ostringstream oss;
     oss << "run_" << std::setw(3) << std::setfill('0') << id;
+    Logger::debug("Formatted run id: " + oss.str());
     return oss.str();
 }
 
 int WorkspaceManager::getNextRunNumber() const {
     int maxId = 0;
     if (!fs::exists(_runsDir)) {
-        Logger::debug("Runs directory does not exist, starting at run number 1.");
+        Logger::error("Runs directory does not exist, starting at run number 1.");
         return 1;
     }
 
@@ -49,7 +51,7 @@ int WorkspaceManager::getNextRunNumber() const {
                         maxId = currentId;
                     }
                 } catch (...) {
-                    Logger::debug("Ignoring non-numeric run directory: " + dirName);
+                    Logger::warn("Ignoring non-numeric run directory: " + dirName);
                 }
             }
         }
@@ -70,7 +72,7 @@ RunInfo WorkspaceManager::createRunSnapshot(const fs::path& inputScriptPath,
     Logger::debug("Resolved input script path: " + resolvedInput.string());
 
     if (!fs::exists(resolvedInput)) {
-        Logger::debug("Input script not found at: " + resolvedInput.string());
+        Logger::error("Input script not found at: " + resolvedInput.string());
         throw std::runtime_error("Input script not found: " + resolvedInput.string());
     }
 
@@ -94,7 +96,7 @@ RunInfo WorkspaceManager::createRunSnapshot(const fs::path& inputScriptPath,
 
     /* برای دیتا فایل که هنوز نیاز نیست. */
 
-    Logger::debug("Snapshot created successfully for " + runId);
+    Logger::info("Snapshot created successfully for " + runId);
     return RunInfo{runId, newRunDir, destInput};
 }
 
@@ -102,7 +104,7 @@ bool WorkspaceManager::restoreRun(const std::string& runId, const fs::path& targ
     fs::path targetRunDir = _runsDir / runId;
     Logger::debug("Attempting to restore run: " + runId + " from " + targetRunDir.string());
     if (!fs::exists(targetRunDir) || !fs::is_directory(targetRunDir)) {
-        Logger::debug("Target run directory not found: " + targetRunDir.string());
+        Logger::error("Target run directory not found: " + targetRunDir.string());
         return false;
     }
 
@@ -115,14 +117,14 @@ bool WorkspaceManager::restoreRun(const std::string& runId, const fs::path& targ
             return true;
         }
     }
-    Logger::debug("No 'in.*' file found to restore in " + targetRunDir.string());
+    Logger::error("No 'in.*' file found to restore in " + targetRunDir.string());
     return false;
 }
 
 std::vector<std::string> WorkspaceManager::listRuns() const {
     std::vector<std::string> runs;
     if (!fs::exists(_runsDir)) {
-        Logger::debug("Cannot list runs; directory does not exist: " + _runsDir.string());
+        Logger::error("Cannot list runs; directory does not exist: " + _runsDir.string());
         return runs;
     }
 
@@ -132,6 +134,6 @@ std::vector<std::string> WorkspaceManager::listRuns() const {
         }
     }
     std::sort(runs.begin(), runs.end());
-    Logger::debug("Found " + std::to_string(runs.size()) + " run(s).");
+    Logger::info("Found " + std::to_string(runs.size()) + " run(s).");
     return runs;
 }
