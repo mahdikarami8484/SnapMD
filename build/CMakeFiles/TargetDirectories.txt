@@ -1,3 +1,0 @@
-/mnt/d/programming/SnapMD/build/CMakeFiles/snapmd.dir
-/mnt/d/programming/SnapMD/build/CMakeFiles/edit_cache.dir
-/mnt/d/programming/SnapMD/build/CMakeFiles/rebuild_cache.dir
