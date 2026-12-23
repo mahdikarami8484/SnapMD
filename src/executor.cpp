@@ -26,8 +26,8 @@ RunResult Executor::executeRun(const HardwareConfig &hwConfig, const RunInfo &ru
     fs::path originalPath = fs::current_path();
     fs::current_path(runInfo.runDirectory);
 
-    fs::path logFilePath = runInfo.runDirectory / "log.snapmd";
-    std::ofstream logFile(logFilePath);
+    // fs::path logFilePath = runInfo.runDirectory / "log.snapmd";
+    // std::ofstream logFile(logFilePath);
 
     Logger::info("Starting " + runInfo.runId + "...");
     Logger::info("Directory: " + runInfo.runDirectory.string());
@@ -53,9 +53,10 @@ RunResult Executor::executeRun(const HardwareConfig &hwConfig, const RunInfo &ru
     std::array<char, 256> buffer{};
     while (fgets(buffer.data(), static_cast<int>(buffer.size()), pipe) != nullptr) {
         Logger::info(buffer.data());
-        if (logFile.is_open()) {
-            logFile << buffer.data();
-        }
+        /* No need to write to log file because lammps make it itself */
+        // if (logFile.is_open()) {
+        //     logFile << buffer.data();
+        // }
     }
 
         int status =
@@ -82,7 +83,7 @@ RunResult Executor::executeRun(const HardwareConfig &hwConfig, const RunInfo &ru
     }
 #endif
 
-    logFile.close();
+    // logFile.close();
     fs::current_path(originalPath);
 
     writeMetadata(runInfo, result);
