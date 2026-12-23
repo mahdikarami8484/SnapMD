@@ -26,9 +26,9 @@ jobs:
       - name: Package binary
         run: |
           mkdir -p dist
-          cp build/snapmd "dist/snapmd-${GITHUB_REF_NAME}"
+          cp build/snapmd "dist/snapmd-${{ github.ref_name }}"
 
       - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/snapmd-${GITHUB_REF_NAME}
+          files: dist/snapmd-${{ github.ref_name }}
