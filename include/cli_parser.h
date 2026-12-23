@@ -6,11 +6,11 @@
 
 // ParsedCommand holds the result of parsing command line arguments.
 struct ParsedCommand {
-    std::string command;                          // command name (init, run, rerun, list, restore, help)
-    std::vector<std::string> args;                // positional arguments
-    std::map<std::string, std::string> flags;    // option name -> value (canonical names)
-    bool verbose = false;                        // -v / --verbose
-    bool help = false;                           // -h / --help
+    std::string command;
+    std::vector<std::string> args;
+    std::map<std::string, std::string> flags;
+    bool verbose = false;
+    bool help = false;
 };
 
 // Parser for the SnapMD command line interface.

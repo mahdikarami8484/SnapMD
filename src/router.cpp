@@ -1,5 +1,8 @@
 #include "router.h"
 #include "logger.h"
+#include "workspace_manager.h"
+#include <filesystem>
+#include <utility>
 
 void Router::registerCommand(const std::string& name, Handler handler) {
     _handlers[name] = std::move(handler);
@@ -9,7 +12,7 @@ void Router::registerAlias(const std::string& alias, const std::string& targetNa
     _aliases[alias] = targetName;
 }
 
-int Router::dispatch(const ParsedCommand& cmd) const {
+int Router::dispatch(const ParsedCommand& cmd, const SnapMDConfig& config) const {
     if (cmd.help || cmd.command == "help" || cmd.command.empty()) {
         CLIParser::printUsage();
         return 0;
@@ -27,5 +30,17 @@ int Router::dispatch(const ParsedCommand& cmd) const {
         return 1;
     }
 
-    return it->second(cmd);
+    if (resolved == "run" || resolved == "rerun" ||
+        resolved == "list" || resolved == "restore") {
+        const auto directory = cmd.flags.find("dir");
+        const std::filesystem::path root =
+            directory != cmd.flags.end() ? std::filesystem::path(directory->second)
+                                         : std::filesystem::current_path();
+        if (!WorkspaceManager(root).isInitialized()) {
+            Logger::error("Workspace is not initialized. Run 'snapmd init' first.");
+            return 1;
+        }
+    }
+
+    return it->second(cmd, config);
 }

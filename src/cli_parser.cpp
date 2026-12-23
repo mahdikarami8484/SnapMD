@@ -2,7 +2,9 @@
 #include "logger.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cctype>
+#include <cstddef>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -17,11 +19,12 @@ bool isValueOption(const std::string& token) {
            token == "-lmp" || token == "--lmp" ||
            token == "-dir" || token == "--dir" ||
            token == "-gpu" || token == "--gpu" ||
+           token == "--backend" ||
            token == "--to";
 }
 
 bool isBoolOption(const std::string& token) {
-    return token == "-cpu" || token == "--cpu";
+    return token == "-cpu" || token == "--cpu" || token == "--force";
 }
 
 std::string canonicalFlag(const std::string& token) {
@@ -31,19 +34,19 @@ std::string canonicalFlag(const std::string& token) {
     if (token == "-lmp" || token == "--lmp") return "lmp";
     if (token == "-dir" || token == "--dir") return "dir";
     if (token == "-gpu" || token == "--gpu") return "gpu";
+    if (token == "--backend") return "backend";
     if (token == "--to") return "to";
     if (token == "-cpu" || token == "--cpu") return "cpu";
+    if (token == "--force") return "force";
     return std::string();
 }
 
 void validateInteger(const std::string& value, const std::string& option) {
-    if (value.empty()) {
-        throw std::runtime_error("Missing value for option: " + option);
-    }
-    for (char c : value) {
-        if (!std::isdigit(static_cast<unsigned char>(c))) {
-            throw std::runtime_error("Invalid integer for option " + option + ": " + value);
-        }
+    int parsed = 0;
+    const auto result = std::from_chars(value.data(), value.data() + value.size(), parsed);
+    if (value.empty() || result.ec != std::errc{} ||
+        result.ptr != value.data() + value.size() || parsed <= 0) {
+        throw std::runtime_error("Invalid positive integer for option " + option + ": " + value);
     }
 }
 
@@ -52,7 +55,8 @@ void validateYesNo(const std::string& value) {
     for (char c : value) {
         lowered += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     }
-    if (lowered != "yes" && lowered != "no") {
+    if (lowered != "yes" && lowered != "no" &&
+        lowered != "true" && lowered != "false") {
         throw std::runtime_error("Invalid boolean for --neigh (expected yes|no): " + value);
     }
 }
@@ -88,7 +92,7 @@ ParsedCommand CLIParser::parse(const std::vector<std::string>& args) {
             continue;
         }
         if (isBoolOption(token)) {
-            cmd.flags["cpu"] = "true";
+            cmd.flags[token == "--force" ? "force" : "cpu"] = "true";
             continue;
         }
         if (token.rfind("-", 0) == 0) {
@@ -116,6 +120,14 @@ ParsedCommand CLIParser::parse(const std::vector<std::string>& args) {
             validateInteger(kv.second, "--" + kv.first);
         } else if (kv.first == "neigh") {
             validateYesNo(kv.second);
+        } else if (kv.first == "backend") {
+            std::string backend = kv.second;
+            std::transform(backend.begin(), backend.end(), backend.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            if (backend != "cpu" && backend != "gpu") {
+                throw std::runtime_error("Invalid value for --backend (expected cpu|gpu): " +
+                                         kv.second);
+            }
         }
     }
 
@@ -137,7 +149,8 @@ void CLIParser::printUsage() {
     Logger::raw(
         "\nUsage: snapmd <command> [options]\n"
         "\nCommands:\n"
-        "  init | create        Initialize the .snapmd/runs workspace\n"
+        "  init [--dir <path>]  Initialize .snapmd/runs and create snapmd.yml (once)\n"
+        "  create <name|path>   Scaffold with in.lj_sample; [--dir <parent>] [--force]\n"
         "  run                  Create a snapshot of an input script and execute it\n"
         "  rerun                Re-execute a previous run (latest run if no ID given)\n"
         "  list | ls            List saved runs\n"
@@ -148,15 +161,17 @@ void CLIParser::printUsage() {
         "\nOptions:\n"
         "  -in <file>, --input <file>   Input LAMMPS script (required for run)\n"
         "  --cpu                        Use CPU (default)\n"
+        "  --backend <cpu|gpu>          Select compute backend\n"
         "  --gpu <count>                Use GPU with <count> devices\n"
-        "  --np <ranks>                 Number of MPI cores (default: 1)\n"
+        "  --np <ranks>                 Number of MPI ranks (default: 4)\n"
         "  --neigh <yes|no>            GPU neighbor list flag (default: yes)\n"
         "  --lmp <path>                 Custom LAMMPS binary path (default: lmp)\n"
         "  --dir <path>                 Workspace root directory (default: current directory)\n"
         "  --to <filename>              Target file name for restore\n"
         "\nExamples:\n"
         "  snapmd init\n"
-        "  snapmd create --dir \"/path/to/project\"\n"
+        "  snapmd create lj-project --dir \"/path/to/projects\"\n"
+        "  snapmd create /path/to/project --force\n"
         "  snapmd run -in in.argon --gpu 1 --np 4 --neigh yes\n"
         "  snapmd rerun run_002\n"
         "  snapmd list\n"

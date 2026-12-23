@@ -15,6 +15,32 @@
 
 namespace fs = std::filesystem;
 
+namespace {
+
+class WorkingDirectoryGuard {
+public:
+    explicit WorkingDirectoryGuard(const fs::path& directory)
+        : _original(fs::current_path()) {
+        fs::current_path(directory);
+    }
+
+    ~WorkingDirectoryGuard() {
+        std::error_code ec;
+        fs::current_path(_original, ec);
+        if (ec) {
+            Logger::error("Failed to restore working directory: " + ec.message());
+        }
+    }
+
+    WorkingDirectoryGuard(const WorkingDirectoryGuard&) = delete;
+    WorkingDirectoryGuard& operator=(const WorkingDirectoryGuard&) = delete;
+
+private:
+    fs::path _original;
+};
+
+}
+
 RunResult Executor::executeRun(const HardwareConfig &hwConfig, const RunInfo &runInfo) const
 {
     RunResult result{};
@@ -23,11 +49,7 @@ RunResult Executor::executeRun(const HardwareConfig &hwConfig, const RunInfo &ru
     std::string fullCmd = baseCmd + " 2>&1";
     result.commandExecuted = baseCmd;
 
-    fs::path originalPath = fs::current_path();
-    fs::current_path(runInfo.runDirectory);
-
-    // fs::path logFilePath = runInfo.runDirectory / "log.snapmd";
-    // std::ofstream logFile(logFilePath);
+    WorkingDirectoryGuard workingDirectory(runInfo.runDirectory);
 
     Logger::info("Starting " + runInfo.runId + "...");
     Logger::info("Directory: " + runInfo.runDirectory.string());
@@ -36,30 +58,26 @@ RunResult Executor::executeRun(const HardwareConfig &hwConfig, const RunInfo &ru
 
     auto startTime = std::chrono::steady_clock::now();
 
-        FILE* pipe =
+    FILE* pipe =
     #ifdef _WIN32
         _popen(fullCmd.c_str(), "r");
     #else
         popen(fullCmd.c_str(), "r");
     #endif
     if (!pipe) {
-        fs::current_path(originalPath);
         result.success = false;
         result.exitCode = -1;
         Logger::error("Failed to start process.");
+        writeMetadata(runInfo, result);
         return result;
     }
     
     std::array<char, 256> buffer{};
     while (fgets(buffer.data(), static_cast<int>(buffer.size()), pipe) != nullptr) {
         Logger::info(buffer.data());
-        /* No need to write to log file because lammps make it itself */
-        // if (logFile.is_open()) {
-        //     logFile << buffer.data();
-        // }
     }
 
-        int status =
+    const int status =
     #ifdef _WIN32
         _pclose(pipe);
     #else
@@ -74,7 +92,7 @@ RunResult Executor::executeRun(const HardwareConfig &hwConfig, const RunInfo &ru
     result.exitCode = status;
     result.success = (status == 0);
 #else
-    if (WIFEXITED(status)) {
+    if (status >= 0 && WIFEXITED(status)) {
         result.exitCode = WEXITSTATUS(status);
         result.success = (result.exitCode == 0);
     } else {
@@ -82,9 +100,6 @@ RunResult Executor::executeRun(const HardwareConfig &hwConfig, const RunInfo &ru
         result.success = false;
     }
 #endif
-
-    // logFile.close();
-    fs::current_path(originalPath);
 
     writeMetadata(runInfo, result);
 
@@ -105,6 +120,7 @@ void Executor::writeMetadata(const RunInfo& runInfo,
     Logger::debug("Writing metadata file: " + metaPath.string());
     std::ofstream metaFile(metaPath);
     if (!metaFile.is_open()) {
+        Logger::error("Failed to open metadata file: " + metaPath.string());
         return;
     }
 
@@ -115,4 +131,7 @@ void Executor::writeMetadata(const RunInfo& runInfo,
     metaFile << "status=" << (result.success ? "SUCCESS" : "FAILED") << "\n";
     metaFile << "exit_code=" << result.exitCode << "\n";
     metaFile << "execution_time=" << result.executionTime << "\n";
+    if (!metaFile.good()) {
+        Logger::error("Failed while writing metadata file: " + metaPath.string());
+    }
 }
