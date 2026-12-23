@@ -113,6 +113,44 @@ RunResult Executor::executeRun(const HardwareConfig &hwConfig, const RunInfo &ru
     return result;
 }
 
+int Executor::runInDirectory(const std::string& command,
+                             const std::filesystem::path& directory) const {
+    WorkingDirectoryGuard workingDirectory(directory);
+    Logger::info("Command: " + command);
+
+    const std::string fullCommand = command + " 2>&1";
+    FILE* pipe =
+    #ifdef _WIN32
+        _popen(fullCommand.c_str(), "r");
+    #else
+        popen(fullCommand.c_str(), "r");
+    #endif
+    if (!pipe) {
+        Logger::error("Failed to start process.");
+        return -1;
+    }
+
+    std::array<char, 256> buffer{};
+    while (fgets(buffer.data(), static_cast<int>(buffer.size()), pipe) != nullptr) {
+        Logger::info(buffer.data());
+    }
+
+    const int status =
+    #ifdef _WIN32
+        _pclose(pipe);
+    #else
+        pclose(pipe);
+    #endif
+
+#ifdef _WIN32
+    return status;
+#else
+    if (status >= 0 && WIFEXITED(status)) {
+        return WEXITSTATUS(status);
+    }
+    return -1;
+#endif
+}
 
 void Executor::writeMetadata(const RunInfo& runInfo,
                              const RunResult& result) const {

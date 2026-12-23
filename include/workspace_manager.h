@@ -27,6 +27,7 @@ public:
     void initialize();
     bool isInitialized() const;
 
+    
     RunInfo createRunSnapshot(const fs::path& inputScriptPath,
                               const std::vector<fs::path>& extraFiles = {});
 

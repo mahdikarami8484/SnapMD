@@ -17,6 +17,16 @@ int parsePositiveOption(const std::string& value, const std::string& option) {
     return parsedValue;
 }
 
+bool parseRunNumber(const std::string& runId, int& number) {
+    if (runId.rfind("run_", 0) != 0) {
+        return false;
+    }
+    const std::string suffix = runId.substr(4);
+    const auto parsed = std::from_chars(suffix.data(), suffix.data() + suffix.size(), number);
+    return !suffix.empty() && parsed.ec == std::errc{} &&
+           parsed.ptr == suffix.data() + suffix.size() && number > 0;
+}
+
 }
 
 std::string Commands::toLower(const std::string& s) {
@@ -153,6 +163,107 @@ int Commands::create(const ParsedCommand& cmd, const SnapMDConfig&) {
 
     Logger::success("Created project scaffold at: " + target.string());
     Logger::info("Scaffolding does not initialize a SnapMD workspace; run 'snapmd init' there.");
+    return 0;
+}
+
+int Commands::plot(const ParsedCommand& cmd, const SnapMDConfig&) {
+    const fs::path root = resolveRoot(cmd);
+    WorkspaceManager workspace(root);
+
+    if (!workspace.isInitialized()) {
+        throw std::runtime_error("Workspace is not initialized. Run 'snapmd init' first.");
+    }
+
+    std::string runId;
+    const auto runFlag = cmd.flags.find("run");
+    if (cmd.args.size() > 1 || (runFlag != cmd.flags.end() && !cmd.args.empty())) {
+        throw std::runtime_error("Usage: snapmd plot [run_id] [--run <run_id>] [--dir <path>]");
+    }
+    if (!cmd.args.empty()) {
+        runId = cmd.args.front();
+    } else if (runFlag != cmd.flags.end()) {
+        runId = runFlag->second;
+    }
+
+    std::error_code ec;
+    const std::vector<std::string> runs = workspace.listRuns();
+    if (runs.empty()) {
+        throw std::runtime_error("No runs found to plot");
+    }
+
+    if (runId.empty()) {
+        int latestNumber = 0;
+        for (const std::string& candidate : runs) {
+            int candidateNumber = 0;
+            if (parseRunNumber(candidate, candidateNumber) &&
+                candidateNumber > latestNumber) {
+                latestNumber = candidateNumber;
+                runId = candidate;
+            }
+        }
+        if (runId.empty()) {
+            throw std::runtime_error("No valid runs found to plot");
+        }
+    } else {
+        int runNumber = 0;
+        if (fs::path(runId).filename() != fs::path(runId) ||
+            !parseRunNumber(runId, runNumber)) {
+            throw std::runtime_error("Invalid run ID: " + runId);
+        }
+        const fs::path runDir = root / ".snapmd" / "runs" / runId;
+        if (!fs::is_directory(runDir, ec) || ec) {
+            throw std::runtime_error("Run not found: " + runId);
+        }
+    }
+
+    const fs::path runDir = root / ".snapmd" / "runs" / runId;
+    fs::path inputScript;
+    for (const auto& entry : fs::directory_iterator(runDir, ec)) {
+        if (ec) {
+            throw std::runtime_error("Failed reading run directory '" + runDir.string() +
+                                     "': " + ec.message());
+        }
+        const std::string filename = entry.path().filename().string();
+        if (entry.is_regular_file() && filename.rfind("in.", 0) == 0) {
+            inputScript = entry.path();
+            break;
+        }
+    }
+    if (ec) {
+        throw std::runtime_error("Failed reading run directory '" + runDir.string() +
+                                 "': " + ec.message());
+    }
+    if (inputScript.empty()) {
+        throw std::runtime_error("No input script found for run: " + runId);
+    }
+
+    const std::vector<LammpsOutputSpec> outputs = OutputScanner::scan(inputScript);
+    if (outputs.empty()) {
+        Logger::warn("No supported output files found in run " + runId);
+        return 0;
+    }
+
+    const std::vector<fs::path> scripts = PlotGenerator::generateScripts(runDir, outputs);
+    const std::string pythonBin =
+#ifdef _WIN32
+        "python";
+#else
+        "python3";
+#endif
+
+    Executor executor;
+    for (const auto& script : scripts) {
+        Logger::info("Running plot script: " + script.filename().string());
+        const std::string command = pythonBin + " plots/" + script.filename().string();
+        const int rc = executor.runInDirectory(command, runDir);
+        if (rc != 0) {
+            Logger::error("Plot failed (" + script.filename().string() +
+                          ") with exit code: " + std::to_string(rc));
+            return 1;
+        }
+    }
+
+    Logger::success("All plot scripts completed for " + runId);
     return 0;
 }
 

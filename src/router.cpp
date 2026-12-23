@@ -31,7 +31,7 @@ int Router::dispatch(const ParsedCommand& cmd, const SnapMDConfig& config) const
     }
 
     if (resolved == "run" || resolved == "rerun" ||
-        resolved == "list" || resolved == "restore") {
+        resolved == "plot" || resolved == "list" || resolved == "restore") {
         const auto directory = cmd.flags.find("dir");
         const std::filesystem::path root =
             directory != cmd.flags.end() ? std::filesystem::path(directory->second)

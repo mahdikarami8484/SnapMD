@@ -42,6 +42,7 @@ int main(int argc, char** argv) {
     router.registerCommand("create", Commands::create);
     router.registerCommand("run", Commands::run);
     router.registerCommand("rerun", Commands::rerun);
+    router.registerCommand("plot", Commands::plot);
     router.registerCommand("list", Commands::list);
     router.registerCommand("restore", Commands::restore);
 

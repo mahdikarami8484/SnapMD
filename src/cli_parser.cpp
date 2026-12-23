@@ -20,7 +20,8 @@ bool isValueOption(const std::string& token) {
            token == "-dir" || token == "--dir" ||
            token == "-gpu" || token == "--gpu" ||
            token == "--backend" ||
-           token == "--to";
+           token == "--to" ||
+           token == "--run";
 }
 
 bool isBoolOption(const std::string& token) {
@@ -36,6 +37,7 @@ std::string canonicalFlag(const std::string& token) {
     if (token == "-gpu" || token == "--gpu") return "gpu";
     if (token == "--backend") return "backend";
     if (token == "--to") return "to";
+    if (token == "--run") return "run";
     if (token == "-cpu" || token == "--cpu") return "cpu";
     if (token == "--force") return "force";
     return std::string();
@@ -63,7 +65,7 @@ void validateYesNo(const std::string& value) {
 
 const std::vector<std::string>& knownCommands() {
     static const std::vector<std::string> cmds = {
-        "init", "create", "run", "rerun", "list", "ls", "restore", "checkout", "help"
+        "init", "create", "run", "rerun", "plot", "list", "ls", "restore", "checkout", "help"
     };
     return cmds;
 }
@@ -153,6 +155,7 @@ void CLIParser::printUsage() {
         "  create <name|path>   Scaffold with in.lj_sample; [--dir <parent>] [--force]\n"
         "  run                  Create a snapshot of an input script and execute it\n"
         "  rerun                Re-execute a previous run (latest run if no ID given)\n"
+        "  plot [run_id]        Generate and run plots for a saved run (default: latest)\n"
         "  list | ls            List saved runs\n"
         "  restore | checkout   Restore the input script of a run\n"
         "  help                 Show this help\n"
@@ -168,12 +171,14 @@ void CLIParser::printUsage() {
         "  --lmp <path>                 Custom LAMMPS binary path (default: lmp)\n"
         "  --dir <path>                 Workspace root directory (default: current directory)\n"
         "  --to <filename>              Target file name for restore\n"
+        "  --run <run_id>               Select a run for plot\n"
         "\nExamples:\n"
         "  snapmd init\n"
         "  snapmd create lj-project --dir \"/path/to/projects\"\n"
         "  snapmd create /path/to/project --force\n"
         "  snapmd run -in in.argon --gpu 1 --np 4 --neigh yes\n"
         "  snapmd rerun run_002\n"
+        "  snapmd plot run_002\n"
         "  snapmd list\n"
         "  snapmd restore run_001\n"
         "  snapmd checkout run_001 --to in.recovered\n"
