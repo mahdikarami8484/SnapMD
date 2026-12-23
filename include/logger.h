@@ -29,4 +29,5 @@ public:
     static void warn(const std::string& message);
     static void error(const std::string& message);
     static void success(const std::string& message);
+    static void raw(const std::string& text, bool highlight = false);
 };

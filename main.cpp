@@ -6,6 +6,7 @@
 #include <string>
 
 int main(int argc, char** argv) {
+    Logger::enableColors(true);
     ParsedCommand cmd;
     try {
         cmd = CLIParser::parse(argc, argv);

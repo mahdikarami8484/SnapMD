@@ -110,3 +110,11 @@ void Logger::success(const std::string& message) {
         std::cout << "[SnapMD] [" << getTimestamp() << "] [ OK  ] " << message << "\n";
     }
 }
+
+void Logger::raw(const std::string& text, bool highlight) {
+    if (useColors && highlight) {
+        std::cout << COLOR_MAGENTA << text << COLOR_RESET;
+    } else {
+        std::cout << text;
+    }
+}

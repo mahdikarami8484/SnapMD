@@ -133,32 +133,34 @@ ParsedCommand CLIParser::parse(int argc, char* argv[]) {
 }
 
 void CLIParser::printUsage() {
-    std::cout << "SnapMD - Facilitating the Management of Molecular Dynamics Simulation Runs\n";
-    std::cout << "\nUsage: snapmd <command> [options]\n";
-    std::cout << "\nCommands:\n";
-    std::cout << "  init | create        Initialize the .snapmd/runs workspace\n";
-    std::cout << "  run                  Create a snapshot of an input script and execute it\n";
-    std::cout << "  rerun                Re-execute a previous run (latest run if no ID given)\n";
-    std::cout << "  list | ls            List saved runs\n";
-    std::cout << "  restore | checkout   Restore the input script of a run\n";
-    std::cout << "  help                 Show this help\n";
-    std::cout << "\nGlobal flags:\n";
-    std::cout << "  -v, --verbose        Show debug logs\n";
-    std::cout << "\nOptions:\n";
-    std::cout << "  -in <file>, --input <file>   Input LAMMPS script (required for run)\n";
-    std::cout << "  --cpu                        Use CPU (default)\n";
-    std::cout << "  --gpu <count>                Use GPU with <count> devices\n";
-    std::cout << "  --np <ranks>                 Number of MPI cores (default: 1)\n";
-    std::cout << "  --neigh <yes|no>            GPU neighbor list flag (default: yes)\n";
-    std::cout << "  --lmp <path>                 Custom LAMMPS binary path (default: lmp)\n";
-    std::cout << "  --dir <path>                 Workspace root directory (default: current directory)\n";
-    std::cout << "  --to <filename>              Target file name for restore\n";
-    std::cout << "\nExamples:\n";
-    std::cout << "  snapmd init\n";
-    std::cout << "  snapmd create --dir \"/path/to/project\"\n";
-    std::cout << "  snapmd run -in in.argon --gpu 1 --np 4 --neigh yes\n";
-    std::cout << "  snapmd rerun run_002\n";
-    std::cout << "  snapmd list\n";
-    std::cout << "  snapmd restore run_001\n";
-    std::cout << "  snapmd checkout run_001 --to in.recovered\n";
+    Logger::raw("SnapMD - Facilitating the Management of Molecular Dynamics Simulation Runs\n", true);
+    Logger::raw(
+        "\nUsage: snapmd <command> [options]\n"
+        "\nCommands:\n"
+        "  init | create        Initialize the .snapmd/runs workspace\n"
+        "  run                  Create a snapshot of an input script and execute it\n"
+        "  rerun                Re-execute a previous run (latest run if no ID given)\n"
+        "  list | ls            List saved runs\n"
+        "  restore | checkout   Restore the input script of a run\n"
+        "  help                 Show this help\n"
+        "\nGlobal flags:\n"
+        "  -v, --verbose        Show debug logs\n"
+        "\nOptions:\n"
+        "  -in <file>, --input <file>   Input LAMMPS script (required for run)\n"
+        "  --cpu                        Use CPU (default)\n"
+        "  --gpu <count>                Use GPU with <count> devices\n"
+        "  --np <ranks>                 Number of MPI cores (default: 1)\n"
+        "  --neigh <yes|no>            GPU neighbor list flag (default: yes)\n"
+        "  --lmp <path>                 Custom LAMMPS binary path (default: lmp)\n"
+        "  --dir <path>                 Workspace root directory (default: current directory)\n"
+        "  --to <filename>              Target file name for restore\n"
+        "\nExamples:\n"
+        "  snapmd init\n"
+        "  snapmd create --dir \"/path/to/project\"\n"
+        "  snapmd run -in in.argon --gpu 1 --np 4 --neigh yes\n"
+        "  snapmd rerun run_002\n"
+        "  snapmd list\n"
+        "  snapmd restore run_001\n"
+        "  snapmd checkout run_001 --to in.recovered\n"
+    );
 }
